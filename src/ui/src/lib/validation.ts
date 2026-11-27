@@ -32,7 +32,7 @@ export const setupSchema = z.object({
   sl_price: z.number().optional().default(0),
   sl_type: z.enum(['fixed', 'swing', 'percent']).optional(),
   sl_percent: z.number().optional().default(2),
-  tp_prices: z.array(z.number()).min(0).max(8).default([1, 2, 3, 4]),
+  tp_prices: z.array(z.number()).min(0).max(8).default([2, 3, 5, 8]),
   be_enabled: z.boolean().default(false),
   be_trigger_price: z.number().optional().default(0),
   exit_indicator_type: indicatorEnum.optional(),

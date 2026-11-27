@@ -183,7 +183,7 @@ class DatabaseMigration {
         sl_price REAL DEFAULT 0,
         sl_type TEXT,
         sl_percent REAL DEFAULT 2.0,
-        tp_prices TEXT DEFAULT '[1,2,3,4]',
+        tp_prices TEXT DEFAULT '[2,3,5,8]',
         be_enabled INTEGER DEFAULT 0,
         be_trigger_price REAL DEFAULT 0,
         entry_price REAL,

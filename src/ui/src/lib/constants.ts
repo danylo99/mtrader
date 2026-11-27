@@ -21,7 +21,7 @@ export const INDICATORS = [
   { value: 'pricelevel', label: 'Price Level' },
 ] as const;
 
-export const DEFAULT_TP_RATIOS = [1, 2, 3, 4];
+export const DEFAULT_TP_RATIOS = [2, 3, 5, 8];
 
 export const STATUS_STYLES: Record<string, string> = {
   pending: 'text-yellow-400 bg-yellow-900/20 border-yellow-700/30',
@@ -33,8 +33,8 @@ export const STATUS_STYLES: Record<string, string> = {
 
 export function parseTpPrices(tpPrices: string): number[] {
   try {
-    return JSON.parse(tpPrices || '[1,2,3,4]') as number[];
+    return JSON.parse(tpPrices || '[2,3,5,8]') as number[];
   } catch {
-    return [1, 2, 3, 4];
+    return [2, 3, 5, 8];
   }
 }

@@ -25,7 +25,7 @@ class PriceUtils {
     }
   }
 
-  static calculateTPPrices(entryPrice, slPrice, rrRatios = [1, 2, 3, 4]) {
+  static calculateTPPrices(entryPrice, slPrice, rrRatios = [2, 3, 5, 8]) {
     try {
       const priceDifference = entryPrice - slPrice;
       const tpPrices = rrRatios.map(rr => {
@@ -138,7 +138,7 @@ class PriceUtils {
   static parseTpPricesJson(tpPricesJson) {
     try {
       if (!tpPricesJson) {
-        return [1, 2, 3, 4]; // Default RR ratios
+        return [2, 3, 5, 8]; // Default RR ratios
       }
       
       const parsed = JSON.parse(tpPricesJson);
@@ -154,7 +154,7 @@ class PriceUtils {
       return parsed;
     } catch (error) {
       logger.error('Error parsing TP prices JSON:', error);
-      return [1, 2, 3, 4]; // Default on error
+      return [2, 3, 5, 8]; // Default on error
     }
   }
 
