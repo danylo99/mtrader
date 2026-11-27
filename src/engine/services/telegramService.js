@@ -21,7 +21,8 @@ class TelegramService {
 
   static SCREENER_MESSAGE_TYPES = new Set([
     'screener_reversal',
-    'screener_fast_break'
+    'screener_fast_break',
+    'screener_pullback'
   ]);
 
   static ALARM_MESSAGE_TYPES = new Set([
@@ -120,6 +121,10 @@ class TelegramService {
       return this.formatScreenerFastBreak(payload);
     }
 
+    if (messageType === 'screener_pullback') {
+      return this.formatScreenerPullback(payload);
+    }
+
     if (messageType === 'price_alarm') {
       return this.formatPriceAlarm(payload);
     }
@@ -184,6 +189,10 @@ class TelegramService {
 
     if (messageType === 'screener_fast_break') {
       return this.formatScreenerFastBreak(payload);
+    }
+
+    if (messageType === 'screener_pullback') {
+      return this.formatScreenerPullback(payload);
     }
 
     if (this.constructor.SCREENER_MESSAGE_TYPES.has(messageType)) {
@@ -265,6 +274,8 @@ class TelegramService {
           return data && data.symbol ? `${data.symbol}` : '';
         case 'screener_fast_break':
           return data && data.symbol ? `⚡ ${data.symbol}` : '';
+        case 'screener_pullback':
+          return data && data.symbol ? `📉 ${data.symbol}` : '';
         case 'error':
           return data && data.component ? `Component: ${data.component}` : '';
         default:
@@ -495,6 +506,21 @@ Price: ${this.formatPrice(price)}  ·  ${this.formatBatchTimestamp(timestamp)}
     );
   }
 
+  formatScreenerPullback(data) {
+    const payload = data || {};
+    const isBuy = payload.signal === 'pullback_long';
+    const action = isBuy ? 'BUY' : 'SELL';
+    const emoji = isBuy ? '🟢' : '🔴';
+    const indicator = payload.indicatorType ? payload.indicatorType.toUpperCase() : '';
+
+    return this.formatCompactTradingMessage(
+      [`📉 PULLBACK ${action}`, payload.symbol, payload.timeframe, indicator],
+      emoji,
+      payload.price,
+      payload.timestamp
+    );
+  }
+
   formatPriceAlarm(data) {
     const payload = data || {};
     const directionLabel = payload.direction === 'cross_above' ? 'ABOVE' : 'BELOW';
@@ -529,6 +555,7 @@ Price: ${this.formatPrice(price)}  ·  ${this.formatBatchTimestamp(timestamp)}
       'setup_closed': '⚠️',
       'screener_reversal': '🔔',
       'screener_fast_break': '⚡',
+      'screener_pullback': '📉',
       'price_alarm': '🔔',
       'supply_demand_zone': '🏢',
       'error': '⚠️'
@@ -553,6 +580,7 @@ Price: ${this.formatPrice(price)}  ·  ${this.formatBatchTimestamp(timestamp)}
       'setup_closed': 'Setup Closed',
       'screener_reversal': 'Screener Alert',
       'screener_fast_break': 'Fast Break Alert',
+      'screener_pullback': 'Pullback Alert',
       'price_alarm': 'Price Alarm',
       'supply_demand_zone': 'Zone Alert',
       'error': 'Error Alert'

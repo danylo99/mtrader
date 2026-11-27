@@ -1,0 +1,93 @@
+//@version=6
+indicator("Synth 2 Wick Log Distance (Z-Score Normalized)", overlay=false)
+
+// Match historical buffer size allocation from ew_super_trend.pine
+max_bars_back(high, 5000)
+max_bars_back(low, 5000)
+max_bars_back(close, 5000)
+max_bars_back(time, 5000)
+
+// ==========================================
+// 1. INPUT PARAMETERS
+// ==========================================
+var string G_SYNTH = "Synthetic SuperTrend 2 Settings"
+bars_per_hour_2 = input.int(16, title="Bars per Hour (Macro Window 2)", minval=1, group=G_SYNTH)
+macro_atr_len   = input.int(10, title="HTF Equivalent ATR Length", minval=1, group=G_SYNTH)
+macro_mult      = input.float(3, title="Macro SuperTrend Multiplier", minval=0.01, step=0.01, group=G_SYNTH)
+
+var string G_NORM = "Z-Score Normalization Settings"
+z_length        = input.int(200, title="Z-Score Rolling Window Length", minval=2, group=G_NORM)
+z_upper_band    = input.float(2.0, title="Upper Reference Band (+SD)", step=0.1, group=G_NORM)
+z_lower_band    = input.float(-2.0, title="Lower Reference Band (-SD)", step=0.1, group=G_NORM)
+
+var string G_MA = "Moving Average & Visual Settings"
+ma_length       = input.int(25, title="Histogram MA Length", minval=1, group=G_MA)
+ma_type         = input.string("SMA", title="Histogram MA Type", options=["SMA", "EMA", "RMA", "WMA"], group=G_MA)
+col_hist_bull   = input.color(color.new(color.teal, 20), title="Bullish Synth 2 Histogram Color", group=G_MA)
+col_hist_bear   = input.color(color.new(color.purple, 20), title="Bearish Synth 2 Histogram Color", group=G_MA)
+col_ma_line     = input.color(color.red, title="MA Signal Line Color", group=G_MA)
+
+// ==========================================
+// 2. SYNTHETIC SUPERTREND 2 CALCULATION (MATCHED TO ew_super_trend.pine)
+// ==========================================
+rolling_close        = close
+rolling_high_2       = ta.highest(high, bars_per_hour_2)
+rolling_low_2        = ta.lowest(low, bars_per_hour_2)
+prev_rolling_close_2 = rolling_close[bars_per_hour_2]
+
+synthetic_tr_2  = math.max(rolling_high_2 - rolling_low_2, math.max(math.abs(rolling_high_2 - prev_rolling_close_2), math.abs(rolling_low_2 - prev_rolling_close_2)))
+synthetic_atr_2 = ta.rma(synthetic_tr_2, macro_atr_len)
+hl2_synthetic_2 = (rolling_high_2 + rolling_low_2) / 2
+
+var float synth_st_line_2 = na
+var int   synth_dir_2     = 1 
+
+up_band_2 = hl2_synthetic_2 - (macro_mult * synthetic_atr_2)
+dn_band_2 = hl2_synthetic_2 + (macro_mult * synthetic_atr_2)
+
+up_band_2 := (rolling_close[1] > synth_st_line_2[1]) ? math.max(up_band_2, synth_st_line_2[1]) : up_band_2
+dn_band_2 := (rolling_close[1] < synth_st_line_2[1]) ? math.min(dn_band_2, synth_st_line_2[1]) : dn_band_2
+
+if synth_dir_2 == 1 and rolling_close > dn_band_2
+    synth_dir_2 := -1
+else if synth_dir_2 == -1 and rolling_close < up_band_2
+    synth_dir_2 := 1
+
+synth_st_line_2 := (synth_dir_2 == -1) ? up_band_2 : dn_band_2
+synth_st_line_2 := barstate.isfirst ? na : synth_st_line_2
+
+// ==========================================
+// 3. RAW LOG DISTANCE & Z-SCORE NORMALIZATION
+// ==========================================
+bool is_synth2_bullish = synth_dir_2 == -1
+
+float raw_wick_dist = na
+if not na(synth_st_line_2) and synth_st_line_2 > 0
+    if is_synth2_bullish and low > 0
+        raw_wick_dist := math.log(low/synth_st_line_2 )
+    else if not is_synth2_bullish and high > 0
+        raw_wick_dist := math.log(synth_st_line_2/high )
+
+// Rolling Z-Score calculation
+float dist_mean = ta.sma(raw_wick_dist, z_length)
+float dist_std  = ta.stdev(raw_wick_dist, z_length)
+float z_dist    = dist_std != 0 ? (raw_wick_dist - dist_mean) / dist_std : 0.0
+
+// Selectable MA of the Z-Score histogram (defaults to SMA 25)
+float hist_ma = switch ma_type
+    "SMA" => ta.sma(z_dist, ma_length)
+    "EMA" => ta.ema(z_dist, ma_length)
+    "RMA" => ta.rma(z_dist, ma_length)
+    "WMA" => ta.wma(z_dist, ma_length)
+
+// ==========================================
+// 4. PLOTS
+// ==========================================
+hline(0.0,          "Zero Mean (0 SD)",      color=color.new(color.gray, 40), linestyle=hline.style_dashed)
+hline(z_upper_band, "Upper Threshold (+SD)", color=color.new(color.gray, 70), linestyle=hline.style_dotted)
+hline(z_lower_band, "Lower Threshold (-SD)", color=color.new(color.gray, 70), linestyle=hline.style_dotted)
+
+color hist_color = is_synth2_bullish ? col_hist_bull : col_hist_bear
+plot(z_dist,  title="Z-Score Wick Distance", style=plot.style_columns, color=hist_color)
+plot(hist_ma, title="Z-Score MA(25)",        style=plot.style_line,    color=col_ma_line, linewidth=2)
+

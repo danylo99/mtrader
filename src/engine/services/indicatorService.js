@@ -4,6 +4,7 @@ const SuperTrend = require('./indicators/superTrend');
 const MacdEma = require('./indicators/macdEma');
 const Candlestick = require('./indicators/candlestick');
 const EWT = require('./indicators/ewt');
+const Pullback = require('./indicators/pullback');
 const Helpers = require('./indicators/helpers');
 const PriceLevel = require('./indicators/priceLevel');
 
@@ -29,6 +30,8 @@ class IndicatorService {
           return SuperTrend.checkRollingSuperTrend2(candles, params);
         case 'ewt':
           return EWT.checkEWT(candles, params);
+        case 'pullback':
+          return Pullback.checkPullback(candles, params);
         case 'macd':
           return MacdEma.checkMACD(candles, params);
         case 'ema':
@@ -106,6 +109,13 @@ class IndicatorService {
         extMultiplier: 1.27,
         fastBreakMode: 'Only Once per Synth Dir',
       },
+      'pullback': {
+        barsPerHour2: 16,
+        macroAtrLen: 10,
+        macroMult: 3.0,
+        zLength: 200,
+        zLowerBand: -2.0,
+      },
       'pricelevel': { priceLevel: 0 },
     };
 
@@ -116,6 +126,13 @@ class IndicatorService {
     const normalizedType = this._normalizeType(indicatorType);
     if (normalizedType === 'ewt') {
       const result = EWT.checkEWT(candles, params);
+      if (result.error) {
+        return { price: null, error: result.error };
+      }
+      return { price: result.sl_price, error: null };
+    }
+    if (normalizedType === 'pullback') {
+      const result = Pullback.checkPullback(candles, params);
       if (result.error) {
         return { price: null, error: result.error };
       }
@@ -139,7 +156,7 @@ class IndicatorService {
   }
 
   static validateIndicatorConfig(indicatorType, timeframe) {
-    const validIndicators = ['supertrend', 'rollingsupertrend', 'rollingsupertrend2', 'rollingsupertrend2stop', 'macd', 'ema', 'ewt', 'pricelevel'];
+    const validIndicators = ['supertrend', 'rollingsupertrend', 'rollingsupertrend2', 'rollingsupertrend2stop', 'macd', 'ema', 'ewt', 'pullback', 'pricelevel'];
     const validTimeframes = ['m1', 'm5', 'm15', 'm30', 'h1', 'h2', 'h4', 'd1', 'w1'];
 
     if (!validIndicators.includes(this._normalizeType(indicatorType))) {

@@ -139,6 +139,9 @@ class Database {
       await this.runPriceAlarmsMigration();
       // Run SuperTrend subscriptions migration
       await this.runSupertrendSubscriptionsMigration();
+      // Run Pullback subscriptions migrations
+      await this.runPullbackTfSubscriptionsMigration();
+      await this.runPullbackAssetSubscriptionsMigration();
       // Run BE activated migration
       await this.runBeActivatedMigration();
       // Run price level config migration
@@ -207,6 +210,26 @@ class Database {
       await migration.runMigration();
     } catch (error) {
       logger.error('SuperTrend subscriptions migration failed:', error);
+    }
+  }
+
+  async runPullbackTfSubscriptionsMigration() {
+    try {
+      const Migration = require('./migrate_pullback_tf_subscriptions');
+      const migration = new Migration(this);
+      await migration.runMigration();
+    } catch (error) {
+      logger.error('Pullback timeframe subscriptions migration failed:', error);
+    }
+  }
+
+  async runPullbackAssetSubscriptionsMigration() {
+    try {
+      const Migration = require('./migrate_pullback_asset_subscriptions');
+      const migration = new Migration(this);
+      await migration.runMigration();
+    } catch (error) {
+      logger.error('Pullback asset subscriptions migration failed:', error);
     }
   }
 
@@ -743,6 +766,66 @@ async replaceSupertrendAssetSubscriptionsForUser(userId, symbols) {
     for (const sym of symbols) {
       await this.run(
         'INSERT INTO supertrend_asset_subscriptions (user_id, symbol, enabled) VALUES (?, ?, 1)',
+        [userId, sym]
+      );
+    }
+  }
+
+  async getPullbackTfSubscriptionsByUser(userId) {
+    const sql = `
+      SELECT timeframe, enabled FROM pullback_tf_subscriptions
+      WHERE user_id = ? AND enabled = 1
+    `;
+    return this.all(sql, [userId]);
+  }
+
+  async getEnabledPullbackTfSubscribers() {
+    const sql = `
+      SELECT user_id, timeframe FROM pullback_tf_subscriptions WHERE enabled = 1
+    `;
+    return this.all(sql);
+  }
+
+  async replacePullbackTfSubscriptionsForUser(userId, timeframes) {
+    await this.run('DELETE FROM pullback_tf_subscriptions WHERE user_id = ?', [userId]);
+    for (const tf of timeframes) {
+      await this.run(
+        'INSERT INTO pullback_tf_subscriptions (user_id, timeframe, enabled) VALUES (?, ?, 1)',
+        [userId, tf]
+      );
+    }
+  }
+
+  async getPullbackAssetSubscriptionsByUser(userId) {
+    const sql = `
+      SELECT symbol, enabled FROM pullback_asset_subscriptions
+      WHERE user_id = ? AND enabled = 1
+    `;
+    return this.all(sql, [userId]);
+  }
+
+  async getEnabledPullbackAssetSubscribers() {
+    const sql = `
+      SELECT user_id, symbol FROM pullback_asset_subscriptions WHERE enabled = 1
+    `;
+    return this.all(sql);
+  }
+
+  async getEnabledPullbackSubscribers() {
+    const sql = `
+      SELECT ast.user_id, ast.symbol, tf.timeframe
+      FROM pullback_asset_subscriptions ast
+      JOIN pullback_tf_subscriptions tf ON ast.user_id = tf.user_id
+      WHERE ast.enabled = 1 AND tf.enabled = 1
+    `;
+    return this.all(sql);
+  }
+
+  async replacePullbackAssetSubscriptionsForUser(userId, symbols) {
+    await this.run('DELETE FROM pullback_asset_subscriptions WHERE user_id = ?', [userId]);
+    for (const sym of symbols) {
+      await this.run(
+        'INSERT INTO pullback_asset_subscriptions (user_id, symbol, enabled) VALUES (?, ?, 1)',
         [userId, sym]
       );
     }

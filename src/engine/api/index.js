@@ -12,6 +12,7 @@ router.use('/screener-status', require('./routes/screenerStatus'));
 router.use('/webhook', require('./routes/webhook'));
 router.use('/symbols', require('./routes/symbols'));
 router.use('/ew-fast-break-subscriptions', require('./routes/ewFastBreakSubscriptions'));
+router.use('/pullback-subscriptions', require('./routes/pullbackSubscriptions'));
 router.use('/supertrend-subscriptions', require('./routes/supertrendSubscriptions'));
 router.use('/price-alarms', require('./routes/priceAlarms'));
 router.use('/candles', require('./routes/candles'));

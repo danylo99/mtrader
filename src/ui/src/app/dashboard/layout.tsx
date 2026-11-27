@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Activity, LayoutDashboard, LogOut, Settings, PlusCircle, ShoppingCart, Menu, X, ChevronDown, Search, Bell, List, Zap } from 'lucide-react';
+import { Activity, LayoutDashboard, LogOut, Settings, PlusCircle, ShoppingCart, Menu, X, ChevronDown, Search, Bell, List, Zap, TrendingDown } from 'lucide-react';
 import engineFetch from '@/lib/api';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -65,6 +65,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/dashboard/screener-supertrend', label: 'RollingSuperTrend2', icon: Search },
     { href: '/dashboard/screener-ew-fast-break', label: 'EW Fast Break', icon: Zap },
+    { href: '/dashboard/screener-pullback', label: 'Pullback Screener', icon: TrendingDown },
     { href: '/dashboard/alarms', label: 'Price Alarms', icon: Bell },
     { href: '/dashboard/assets', label: 'Assets', icon: List },
     { href: '/dashboard/settings', label: 'Settings', icon: Settings },
@@ -191,6 +192,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             }`}>
             <Zap className="h-4 w-4" />
             EW Fast Break
+          </Link>
+          <Link href="/dashboard/screener-pullback"
+            className={`mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+              pathname.startsWith('/dashboard/screener-pullback') ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
+            }`}>
+            <TrendingDown className="h-4 w-4" />
+            Pullback Screener
           </Link>
           <Link href="/dashboard/alarms"
             className={`mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${

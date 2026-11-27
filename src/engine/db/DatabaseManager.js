@@ -302,6 +302,38 @@ async createUser(email, passwordHash, timeoutMs) {
     }, timeoutMs);
   }
 
+  async getPullbackTfSubscriptionsByUser(userId) {
+    return this.db.getPullbackTfSubscriptionsByUser(userId);
+  }
+
+  async getEnabledPullbackTfSubscribers() {
+    return this.db.getEnabledPullbackTfSubscribers();
+  }
+
+  async replacePullbackTfSubscriptionsForUser(userId, timeframes, timeoutMs) {
+    return this.runWriteOperation('replacePullbackTfSubscriptionsForUser', async () => {
+      return this.db.replacePullbackTfSubscriptionsForUser(userId, timeframes);
+    }, timeoutMs);
+  }
+
+  async getPullbackAssetSubscriptionsByUser(userId) {
+    return this.db.getPullbackAssetSubscriptionsByUser(userId);
+  }
+
+  async getEnabledPullbackAssetSubscribers() {
+    return this.db.getEnabledPullbackAssetSubscribers();
+  }
+
+  async getEnabledPullbackSubscribers() {
+    return this.db.getEnabledPullbackSubscribers();
+  }
+
+  async replacePullbackAssetSubscriptionsForUser(userId, symbols, timeoutMs) {
+    return this.runWriteOperation('replacePullbackAssetSubscriptionsForUser', async () => {
+      return this.db.replacePullbackAssetSubscriptionsForUser(userId, symbols);
+    }, timeoutMs);
+  }
+
   async getPriceAlarmsByUser(userId) {
     return this.db.getPriceAlarmsByUser(userId);
   }

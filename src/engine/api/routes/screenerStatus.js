@@ -36,4 +36,15 @@ router.get('/ew-fast-break', async (req, res) => {
   }
 });
 
+router.get('/pullback', async (req, res) => {
+  try {
+    const db = getDatabaseManager();
+    const rows = await db.getScreenerSnapshots('pullback');
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    logger.error('Failed to fetch Pullback snapshots:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;

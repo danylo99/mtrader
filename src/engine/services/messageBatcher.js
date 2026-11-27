@@ -15,7 +15,8 @@ class MessageBatcher {
 
   static SCREENER_MESSAGE_TYPES = new Set([
     'screener_reversal',
-    'screener_fast_break'
+    'screener_fast_break',
+    'screener_pullback'
   ]);
 
   static ALARM_MESSAGE_TYPES = new Set([

@@ -28,6 +28,9 @@ class AllAssetsScreenerService {
   static ewFastBreakSubscribersCache = null;
   static ewFastBreakSubscribersCacheTs = 0;
   static EW_FAST_BREAK_SUBSCRIBERS_CACHE_MS = 30 * 1000;
+  static pullbackSubscribersCache = null;
+  static pullbackSubscribersCacheTs = 0;
+  static PULLBACK_SUBSCRIBERS_CACHE_MS = 30 * 1000;
   static SUPERTREND_ASSET_CACHE_MS = 30 * 1000;
   static supertrendAssetSubscribersCache = null;
   static supertrendAssetSubscribersCacheTs = 0;
@@ -41,6 +44,8 @@ class AllAssetsScreenerService {
     this.ewSubscribersCacheTs = 0;
     this.ewFastBreakSubscribersCache = null;
     this.ewFastBreakSubscribersCacheTs = 0;
+    this.pullbackSubscribersCache = null;
+    this.pullbackSubscribersCacheTs = 0;
     this.supertrendAssetSubscribersCache = null;
     this.supertrendAssetSubscribersCacheTs = 0;
   }
@@ -57,6 +62,11 @@ class AllAssetsScreenerService {
   static invalidateEwFastBreakSubscribersCache() {
     this.ewFastBreakSubscribersCache = null;
     this.ewFastBreakSubscribersCacheTs = 0;
+  }
+
+  static invalidatePullbackSubscribersCache() {
+    this.pullbackSubscribersCache = null;
+    this.pullbackSubscribersCacheTs = 0;
   }
 
   static invalidateSupertrendSubscribersCache() {
@@ -79,6 +89,11 @@ class AllAssetsScreenerService {
       setImmediate(() => {
         this._computeEW(symbol, timeframe, parsedBars).catch(err => {
           logger.error(`EW computation error for ${symbol} ${timeframe}:`, err.message);
+        });
+      });
+      setImmediate(() => {
+        this._computePullback(symbol, timeframe, parsedBars).catch(err => {
+          logger.error(`Pullback computation error for ${symbol} ${timeframe}:`, err.message);
         });
       });
     } catch (error) {
@@ -124,6 +139,28 @@ class AllAssetsScreenerService {
     const userIds = new Set();
     let hasAny = false;
     for (const row of this.ewFastBreakSubscribersCache) {
+      hasAny = true;
+      if (row.symbol === symbol && row.timeframe === timeframe) userIds.add(row.user_id);
+    }
+    return { userIds: Array.from(userIds), hasAnySubscriptions: hasAny };
+  }
+
+  static async _getPullbackSubscribers(symbol, timeframe) {
+    if (!this.db) return { userIds: [], hasAnySubscriptions: false };
+    const now = Date.now();
+    if (!this.pullbackSubscribersCache || now - this.pullbackSubscribersCacheTs > this.PULLBACK_SUBSCRIBERS_CACHE_MS) {
+      try {
+        const rows = await this.db.getEnabledPullbackSubscribers();
+        this.pullbackSubscribersCache = rows;
+        this.pullbackSubscribersCacheTs = now;
+      } catch (err) {
+        logger.error('Failed to load Pullback subscribers:', err.message);
+        return { userIds: [], hasAnySubscriptions: false };
+      }
+    }
+    const userIds = new Set();
+    let hasAny = false;
+    for (const row of this.pullbackSubscribersCache) {
       hasAny = true;
       if (row.symbol === symbol && row.timeframe === timeframe) userIds.add(row.user_id);
     }
@@ -266,6 +303,62 @@ static async _updateSTDirection(symbol, timeframe, bars) {
         this.lastEWSignals.set(key, ewResult.signal);
       }
     }
+  }
+
+  static async _computePullback(symbol, timeframe, bars) {
+    const pullbackParams = { ...IndicatorService.getIndicatorParameters('pullback'), symbol, timeframe };
+
+    const pullbackResult = IndicatorService.checkCondition('pullback', bars, pullbackParams);
+
+    if (pullbackResult.error) {
+      return;
+    }
+
+    // Always store the latest snapshot (signal may be 'none')
+    await this.db.upsertScreenerSnapshot(
+      symbol,
+      timeframe,
+      'pullback',
+      pullbackResult.signal
+    );
+
+    // Alert on every qualifying bar (no dedup by signal state)
+    if (!pullbackResult.met || pullbackResult.signal === 'none') {
+      return;
+    }
+
+    const lastBar = bars[bars.length - 1];
+    const price = lastBar ? lastBar.close : 0;
+    const timestamp = lastBar && lastBar.timestamp ? lastBar.timestamp : new Date().toISOString();
+
+    const result = await this._getPullbackSubscribers(symbol, timeframe);
+    const subscribers = result.userIds;
+
+    if (subscribers.length === 0 || !this.telegramService) {
+      return;
+    }
+
+    const payload = {
+      symbol,
+      timeframe,
+      indicatorType: 'PULLBACK',
+      signal: pullbackResult.signal,
+      price,
+      exchange: this.currentExchange,
+      isTestnet: false,
+      timestamp,
+      details: {
+        zScore: pullbackResult.details.zScore,
+        slPrice: pullbackResult.details.slPrice,
+        synthDir: pullbackResult.details.synthDir === -1 ? 'bullish' : 'bearish',
+      }
+    };
+
+    for (const userId of subscribers) {
+      await this.telegramService.sendNotification(userId, 'screener_pullback', payload);
+    }
+
+    logger.info(`Pullback alert sent: ${symbol} ${timeframe} ${pullbackResult.signal}, zScore=${pullbackResult.details.zScore.toFixed(2)}, price=${price}`);
   }
 
   static async populateInitialSnapshot(candleProvider) {
