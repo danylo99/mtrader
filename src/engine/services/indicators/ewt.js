@@ -4,6 +4,7 @@ const {
   _calculateStdDev,
   _calculateSuperTrendAligned,
   calculateRMA,
+  calculateADX,
 } = require('./helpers');
 
 function checkEWT(candles, params = {}) {
@@ -26,10 +27,14 @@ function checkEWT(candles, params = {}) {
       maxLegsAllowed = 5,
       useExtFilter = true,
       extMultiplier = 1.27,
-      fastBreakMode = 'Continuous Entries',
+      fastBreakMode = 'Only Once per Synth Dir',
+      useFastAdxFilter = true,
+      fastAdxThreshold = 25.0,
+      fastDiLen = 14,
+      fastAdxLen = 14,
     } = params;
 
-    const minRequired = Math.max(zscoreLength, barsPerHour + macroAtrLen, localAtrLen + 2);
+    const minRequired = Math.max(zscoreLength, barsPerHour + macroAtrLen, localAtrLen + 2, fastDiLen + fastAdxLen);
     if (candles.length < minRequired) {
       return { met: false, error: `Insufficient data for EWT calculation, need ${minRequired} bars` };
     }
@@ -146,6 +151,9 @@ function checkEWT(candles, params = {}) {
     const { superTrend: localSTArr, direction: localDirArr } =
       _calculateSuperTrendAligned(highs, lows, closes, localAtrLen, localMult);
 
+    // ── Step C1: ADX / DMI for Fast Break Filter ───────────────────────────
+    const { dmiPlus, dmiMinus, adx } = calculateADX(highs, lows, closes, fastDiLen, fastAdxLen);
+
     // ── Step D: Leg Tracking + Fast Break Signal ─────────────────────────
     const legRefs = [];
     let prevExtremePrice = null, curExtremePrice = null;
@@ -228,11 +236,12 @@ function checkEWT(candles, params = {}) {
           localStLine = localSTArr[i];
         }
 
-        // ── Fast Break Check (matches Pine) ──
+        // ── Fast Break Check (matches Pine: break + ADX filter, no synth alignment required) ──
         const isLocalBullishAtI = localDirArr[i] === -1;
-        const isSynthBullishAtI = synthDirArr[i] === -1;
         const fastModeContinuous = fastBreakMode === 'Continuous Entries';
         const allowSynthSignal = fastModeContinuous || !hasSignaledCurrentSynthDir;
+        const fastBullPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiPlus[i] > dmiMinus[i]);
+        const fastBearPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiMinus[i] > dmiPlus[i]);
         let fastBreakBullBar = false;
         let fastBreakBearBar = false;
 
@@ -248,12 +257,12 @@ function checkEWT(candles, params = {}) {
                 breakDetectedTime = breakTime;
                 breakDetectedTimestamp = candles[i].timestamp ? new Date(candles[i].timestamp).toUTCString() : null;
               }
-              if (isSynthBullishAtI) {
+              if (fastBullPass) {
                 fastBreakBullBar = true;
                 hasSignaledCurrentSynthDir = true;
               }
             }
-          } else if (!isLocalBullishAtI) {
+          } else {
             const currentBarBreak = l < targetLevelToBreak && breakTime < prevLegFormingTime;
             if (currentBarBreak) {
               breakDoneInLocalLeg = true;
@@ -262,22 +271,11 @@ function checkEWT(candles, params = {}) {
                 breakDetectedTime = breakTime;
                 breakDetectedTimestamp = candles[i].timestamp ? new Date(candles[i].timestamp).toUTCString() : null;
               }
-              if (!isSynthBullishAtI) {
+              if (fastBearPass) {
                 fastBreakBearBar = true;
                 hasSignaledCurrentSynthDir = true;
               }
             }
-          }
-        }
-
-        // Deferred Signal: break occurred earlier in this local leg, synth direction matched later
-        if (allowSynthSignal && breakDoneInLocalLeg && !hasSignaledCurrentSynthDir) {
-          if (isLocalBullishAtI && isSynthBullishAtI) {
-            fastBreakBullBar = true;
-            hasSignaledCurrentSynthDir = true;
-          } else if (!isLocalBullishAtI && !isSynthBullishAtI) {
-            fastBreakBearBar = true;
-            hasSignaledCurrentSynthDir = true;
           }
         }
 
@@ -301,11 +299,11 @@ function checkEWT(candles, params = {}) {
     if (fastBreakBullTrigger) {
       met = true;
       signal = 'fast_break_bullish';
-      sl_price = prevExtremePrice !== null ? Math.max(prevExtremePrice, lastSynthStLine) : lastSynthStLine;
+      sl_price = prevExtremePrice !== null ? prevExtremePrice : null;
     } else if (fastBreakBearTrigger) {
       met = true;
       signal = 'fast_break_bearish';
-      sl_price = prevExtremePrice !== null ? Math.min(prevExtremePrice, lastSynthStLine) : lastSynthStLine;
+      sl_price = prevExtremePrice !== null ? prevExtremePrice : null;
     }
 
     const result = {

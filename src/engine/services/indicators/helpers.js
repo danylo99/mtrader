@@ -83,6 +83,57 @@ function calculateRMA(values, period) {
   return rma;
 }
 
+function calculateADX(highs, lows, closes, diLen, adxLen) {
+  const length = highs.length;
+  const dmiPlus = new Array(length).fill(null);
+  const dmiMinus = new Array(length).fill(null);
+  const adx = new Array(length).fill(null);
+
+  if (length < 2 || diLen < 1 || adxLen < 1) {
+    return { dmiPlus, dmiMinus, adx };
+  }
+
+  const tr = new Array(length).fill(0);
+  const plusDM = new Array(length).fill(0);
+  const minusDM = new Array(length).fill(0);
+
+  for (let i = 1; i < length; i++) {
+    const upMove = highs[i] - highs[i - 1];
+    const downMove = lows[i - 1] - lows[i];
+    plusDM[i] = upMove > downMove && upMove > 0 ? upMove : 0;
+    minusDM[i] = downMove > upMove && downMove > 0 ? downMove : 0;
+    tr[i] = Math.max(
+      highs[i] - lows[i],
+      Math.abs(highs[i] - closes[i - 1]),
+      Math.abs(lows[i] - closes[i - 1])
+    );
+  }
+
+  const smoothedTR = calculateRMA(tr, diLen);
+  const smoothedPlusDM = calculateRMA(plusDM, diLen);
+  const smoothedMinusDM = calculateRMA(minusDM, diLen);
+
+  for (let i = 0; i < length; i++) {
+    if (smoothedTR[i] === null || smoothedTR[i] === 0) continue;
+    dmiPlus[i] = 100 * smoothedPlusDM[i] / smoothedTR[i];
+    dmiMinus[i] = 100 * smoothedMinusDM[i] / smoothedTR[i];
+  }
+
+  const dx = new Array(length).fill(null);
+  for (let i = 0; i < length; i++) {
+    if (dmiPlus[i] === null || dmiMinus[i] === null) continue;
+    const sum = dmiPlus[i] + dmiMinus[i];
+    dx[i] = sum === 0 ? 0 : 100 * Math.abs(dmiPlus[i] - dmiMinus[i]) / sum;
+  }
+
+  const smoothedDX = calculateRMA(dx, adxLen);
+  for (let i = 0; i < length; i++) {
+    adx[i] = smoothedDX[i];
+  }
+
+  return { dmiPlus, dmiMinus, adx };
+}
+
 function calculateSuperTrend(highs, lows, closes, period, multiplier) {
   const atr = calculateATR(highs, lows, closes, period);
   if (atr.length === 0) {
@@ -243,6 +294,7 @@ module.exports = {
   detectSuperTrendCrossover,
   calculateATR,
   calculateRMA,
+  calculateADX,
   calculateSuperTrend,
   getSuperTrend,
   _calculateSMA,

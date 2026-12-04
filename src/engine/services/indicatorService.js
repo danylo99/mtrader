@@ -108,6 +108,10 @@ class IndicatorService {
         useExtFilter: true,
         extMultiplier: 1.27,
         fastBreakMode: 'Only Once per Synth Dir',
+        useFastAdxFilter: true,
+        fastAdxThreshold: 25.0,
+        fastDiLen: 14,
+        fastAdxLen: 14,
       },
       'pullback': {
         barsPerHour2: 16,
