@@ -27,7 +27,6 @@ function checkEWT(candles, params = {}) {
       maxLegsAllowed = 5,
       useExtFilter = true,
       extMultiplier = 1.27,
-      fastBreakMode = 'Only Once per Synth Dir',
       useFastAdxFilter = true,
       fastAdxThreshold = 25.0,
       fastDiLen = 14,
@@ -169,7 +168,6 @@ function checkEWT(candles, params = {}) {
     let breakDetectedBar = null;
     let breakDetectedTime = null;
     let breakDetectedTimestamp = null;
-    let hasSignaledCurrentSynthDir = false;
     let curExtremeBar = null;
     let prevExtremeBar = null;
     let fastBreakBullTrigger = false;
@@ -177,11 +175,6 @@ function checkEWT(candles, params = {}) {
 
     for (let i = 0; i < length; i++) {
       const h = highs[i], l = lows[i], c = closes[i];
-
-      // ── HTF change: reset signaled flag only ──
-      if (htfChangedArr[i]) {
-        hasSignaledCurrentSynthDir = false;
-      }
 
       // ── Local ST Leg Tracking ──
       if (localDirArr[i] !== null && localDirArr[i] !== 0) {
@@ -203,9 +196,6 @@ function checkEWT(candles, params = {}) {
           breakDetectedBar = null;
           breakDetectedTime = null;
           breakDetectedTimestamp = null;
-          if (fastBreakMode === 'Continuous Entries') {
-            hasSignaledCurrentSynthDir = false;  // Reset signaled flag for new leg in continuous mode
-          }
 
           legRefs.push({
             x1: activeLineX1,
@@ -236,16 +226,14 @@ function checkEWT(candles, params = {}) {
           localStLine = localSTArr[i];
         }
 
-        // ── Fast Break Check (matches Pine: break + ADX filter, no synth alignment required) ──
+        // ── Fast Break Check (Pine: break + ADX filter, one per leg, no synth dir relationship) ──
         const isLocalBullishAtI = localDirArr[i] === -1;
-        const fastModeContinuous = fastBreakMode === 'Continuous Entries';
-        const allowSynthSignal = fastModeContinuous || !hasSignaledCurrentSynthDir;
         const fastBullPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiPlus[i] > dmiMinus[i]);
         const fastBearPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiMinus[i] > dmiPlus[i]);
         let fastBreakBullBar = false;
         let fastBreakBearBar = false;
 
-        if (allowSynthSignal && !breakDoneInLocalLeg && targetLevelToBreak !== null && prevLegFormingTime !== null && targetPeakValleyBar !== null) {
+        if (!breakDoneInLocalLeg && targetLevelToBreak !== null && prevLegFormingTime !== null && targetPeakValleyBar !== null) {
           const breakTime = i - targetPeakValleyBar;
 
           if (isLocalBullishAtI) {
@@ -259,7 +247,6 @@ function checkEWT(candles, params = {}) {
               }
               if (fastBullPass) {
                 fastBreakBullBar = true;
-                hasSignaledCurrentSynthDir = true;
               }
             }
           } else {
@@ -273,7 +260,6 @@ function checkEWT(candles, params = {}) {
               }
               if (fastBearPass) {
                 fastBreakBearBar = true;
-                hasSignaledCurrentSynthDir = true;
               }
             }
           }
@@ -327,7 +313,6 @@ function checkEWT(candles, params = {}) {
           : 'n/a',
         alignStatus: synthDirArr[lastIdx] === localDir ? 'aligned' : 'not_aligned',
         signalStatus: met ? 'triggered' : 'none',
-        signalAlreadySignaled: hasSignaledCurrentSynthDir ? 'yes' : 'no',
       }
     };
 

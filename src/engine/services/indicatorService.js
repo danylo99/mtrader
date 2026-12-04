@@ -107,7 +107,6 @@ class IndicatorService {
         maxLegsAllowed: 5,
         useExtFilter: true,
         extMultiplier: 1.27,
-        fastBreakMode: 'Only Once per Synth Dir',
         useFastAdxFilter: true,
         fastAdxThreshold: 25.0,
         fastDiLen: 14,
