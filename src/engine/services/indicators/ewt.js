@@ -196,6 +196,8 @@ function checkEWT(candles, params = {}) {
           breakDetectedBar = null;
           breakDetectedTime = null;
           breakDetectedTimestamp = null;
+          fastBreakBullTrigger = false;  // Reset trigger for new leg
+          fastBreakBearTrigger = false;
 
           legRefs.push({
             x1: activeLineX1,
@@ -230,8 +232,6 @@ function checkEWT(candles, params = {}) {
         const isLocalBullishAtI = localDirArr[i] === -1;
         const fastBullPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiPlus[i] > dmiMinus[i]);
         const fastBearPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiMinus[i] > dmiPlus[i]);
-        let fastBreakBullBar = false;
-        let fastBreakBearBar = false;
 
         if (!breakDoneInLocalLeg && targetLevelToBreak !== null && prevLegFormingTime !== null && targetPeakValleyBar !== null) {
           const breakTime = i - targetPeakValleyBar;
@@ -246,7 +246,7 @@ function checkEWT(candles, params = {}) {
                 breakDetectedTimestamp = candles[i].timestamp ? new Date(candles[i].timestamp).toUTCString() : null;
               }
               if (fastBullPass) {
-                fastBreakBullBar = true;
+                fastBreakBullTrigger = true;
               }
             }
           } else {
@@ -259,22 +259,17 @@ function checkEWT(candles, params = {}) {
                 breakDetectedTimestamp = candles[i].timestamp ? new Date(candles[i].timestamp).toUTCString() : null;
               }
               if (fastBearPass) {
-                fastBreakBearBar = true;
+                fastBreakBearTrigger = true;
               }
             }
           }
-        }
-
-        if (i === length - 1) {
-          fastBreakBullTrigger = fastBreakBullBar;
-          fastBreakBearTrigger = fastBreakBearBar;
         }
 
         prevLocalDir = localDirArr[i];
       }
     }
 
-    // ── Post-loop: Signal Generation (last bar only) ──────────────────
+    // ── Post-loop: Signal Generation ──────────────────
     const lastIdx = length - 1;
     const lastSynthStLine = synthStLineArr[lastIdx] !== null ? synthStLineArr[lastIdx] : lastStLine;
 

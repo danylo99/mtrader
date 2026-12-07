@@ -21,6 +21,7 @@ class AllAssetsScreenerService {
   static db = null;
   static telegramService = null;
   static lastEWSignals = new Map();
+  static lastEWFastBreakTrigger = new Map();
   static lastSTWritten = new Map();
   static ewSubscribersCache = null;
   static ewSubscribersCacheTs = 0;
@@ -260,12 +261,19 @@ static async _updateSTDirection(symbol, timeframe, bars) {
       const key = `${symbol}:${timeframe}`;
       const lastEWSignal = this.lastEWSignals.get(key);
 
-      if (ewResult.signal !== lastEWSignal) {
+      const isFastBreak = ewResult.signal.startsWith('fast_break_');
+      const currentTrigger = isFastBreak ? ewResult.met : false;
+      const lastTrigger = this.lastEWFastBreakTrigger.get(key) === true;
+
+      const shouldNotify = isFastBreak
+        ? currentTrigger && !lastTrigger   // alert on break trigger transition (catches historical breaks + same-dir repeats in new legs)
+        : ewResult.signal !== lastEWSignal;
+
+      if (shouldNotify) {
         const lastBar = bars[bars.length - 1];
         const price = lastBar ? lastBar.close : 0;
         const timestamp = lastBar && lastBar.timestamp ? lastBar.timestamp : new Date().toISOString();
 
-        const isFastBreak = ewResult.signal.startsWith('fast_break_');
         let subscribers = [];
         let hasAnySubscriptions = false;
         let indicatorType = 'EW';
@@ -301,6 +309,7 @@ static async _updateSTDirection(symbol, timeframe, bars) {
         }
 
         this.lastEWSignals.set(key, ewResult.signal);
+        this.lastEWFastBreakTrigger.set(key, currentTrigger);
       }
     }
   }
