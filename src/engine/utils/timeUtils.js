@@ -10,7 +10,8 @@ static timeframeToMinutes(tf) {
       'h1': 60,
       'h2': 120,
       'h4': 240,
-      'd1': 1440
+      'd1': 1440,
+      'w1': 10080
     };
 
     const minutes = tfMap[tf];
