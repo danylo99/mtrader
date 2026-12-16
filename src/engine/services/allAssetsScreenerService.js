@@ -250,6 +250,8 @@ static async _updateSTDirection(symbol, timeframe, bars) {
 
     const ewResult = IndicatorService.checkCondition('ewt', bars, ewParams);
 
+    const key = `${symbol}:${timeframe}`;
+
     if (ewResult.signal && ewResult.signal !== 'none' && ewResult.met === true) {
       await this.db.upsertScreenerSnapshot(
         symbol,
@@ -258,7 +260,6 @@ static async _updateSTDirection(symbol, timeframe, bars) {
         ewResult.signal
       );
 
-      const key = `${symbol}:${timeframe}`;
       const lastEWSignal = this.lastEWSignals.get(key);
 
       const isFastBreak = ewResult.signal.startsWith('fast_break_');
@@ -266,52 +267,69 @@ static async _updateSTDirection(symbol, timeframe, bars) {
       const lastTrigger = this.lastEWFastBreakTrigger.get(key) === true;
 
       const shouldNotify = isFastBreak
-        ? currentTrigger && !lastTrigger   // alert on break trigger transition (catches historical breaks + same-dir repeats in new legs)
+        ? currentTrigger && !lastTrigger
         : ewResult.signal !== lastEWSignal;
 
-      if (shouldNotify) {
-        const lastBar = bars[bars.length - 1];
-        const price = lastBar ? lastBar.close : 0;
-        const timestamp = lastBar && lastBar.timestamp ? lastBar.timestamp : new Date().toISOString();
-
-        let subscribers = [];
-        let hasAnySubscriptions = false;
-        let indicatorType = 'EW';
-        let notificationType = 'screener_reversal';
-
-        if (isFastBreak) {
-          const result = await this._getEwFastBreakSubscribers(symbol, timeframe);
-          subscribers = result.userIds;
-          hasAnySubscriptions = result.hasAnySubscriptions;
-          indicatorType = 'EWT_FAST_BREAK';
-          notificationType = 'screener_fast_break';
-        } else {
-          const result = await this._getSubscribersForTimeframe(timeframe);
-          subscribers = result.userIds;
-          hasAnySubscriptions = result.hasAnySubscriptions;
-        }
-
-        const payload = {
+      if (ewResult.signal && ewResult.signal !== 'none' && ewResult.met === true) {
+        await this.db.upsertScreenerSnapshot(
           symbol,
           timeframe,
-          indicatorType,
-          signal: ewResult.signal,
-          price,
-          exchange: this.currentExchange,
-          isTestnet: false,
-          timestamp,
-        };
+          'ewt',
+          ewResult.signal
+        );
 
-        if (subscribers.length > 0) {
-          for (const userId of subscribers) {
-            await this.telegramService.sendNotification(userId, notificationType, payload);
+        if (shouldNotify) {
+          const lastBar = bars[bars.length - 1];
+          const price = lastBar ? lastBar.close : 0;
+          const timestamp = lastBar && lastBar.timestamp ? lastBar.timestamp : new Date().toISOString();
+
+          let subscribers = [];
+          let hasAnySubscriptions = false;
+          let indicatorType = 'EW';
+          let notificationType = 'screener_reversal';
+
+          if (isFastBreak) {
+            const result = await this._getEwFastBreakSubscribers(symbol, timeframe);
+            subscribers = result.userIds;
+            hasAnySubscriptions = result.hasAnySubscriptions;
+            indicatorType = 'EWT_FAST_BREAK';
+            notificationType = 'screener_fast_break';
+          } else {
+            const result = await this._getSubscribersForTimeframe(timeframe);
+            subscribers = result.userIds;
+            hasAnySubscriptions = result.hasAnySubscriptions;
+          }
+
+          const payload = {
+            symbol,
+            timeframe,
+            indicatorType,
+            signal: ewResult.signal,
+            price,
+            exchange: this.currentExchange,
+            isTestnet: false,
+            timestamp,
+          };
+
+          if (subscribers.length > 0) {
+            for (const userId of subscribers) {
+              await this.telegramService.sendNotification(userId, notificationType, payload);
+            }
           }
         }
+      }
 
+      // Always update signal state when there's an actual signal (preserves flip detection)
+      if (ewResult.signal && ewResult.signal !== 'none') {
         this.lastEWSignals.set(key, ewResult.signal);
-        this.lastEWFastBreakTrigger.set(key, currentTrigger);
       }
     }
+
+    // Always update fast break trigger state so it resets on non-break bars.
+    // Placed outside the met===true block so it runs every screener run.
+    const isFastBreak = ewResult.signal && ewResult.signal.startsWith('fast_break_');
+    const currentTrigger = isFastBreak ? ewResult.met : false;
+    this.lastEWFastBreakTrigger.set(key, currentTrigger);
   }
 
   static async _computePullback(symbol, timeframe, bars) {

@@ -228,10 +228,14 @@ function checkEWT(candles, params = {}) {
           localStLine = localSTArr[i];
         }
 
-        // ── Fast Break Check (Pine: break + ADX filter, one per leg, no synth dir relationship) ──
+        // ── Fast Break Check (Pine: break + ADX filter, true only on break bar) ──
         const isLocalBullishAtI = localDirArr[i] === -1;
         const fastBullPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiPlus[i] > dmiMinus[i]);
         const fastBearPass = !useFastAdxFilter || (adx[i] !== null && adx[i] > fastAdxThreshold && dmiPlus[i] !== null && dmiMinus[i] !== null && dmiMinus[i] > dmiPlus[i]);
+
+        // Reset triggers for this bar (Pine: break_fast_bull_trigger resets every bar)
+        fastBreakBullTrigger = false;
+        fastBreakBearTrigger = false;
 
         if (!breakDoneInLocalLeg && targetLevelToBreak !== null && prevLegFormingTime !== null && targetPeakValleyBar !== null) {
           const breakTime = i - targetPeakValleyBar;
